@@ -1,86 +1,69 @@
-# Floating Pet 1.6 · 制作桌宠包
+<h1 align="center">Floating Pet</h1>
 
-右键桌宠 → **切换桌宠**，或在「桌宠设置」顶部选择角色。切换会停止预览并跟随当前会话。角色选择、各角色的动画与画质偏好自动保存；位置、大小和可见性共用。小龙娘沿用 1.5 的动画设置。隐藏后按 `Ctrl+Shift+P` 搜索「桌宠：显示或隐藏」。
+<p align="center">住在 OpenCode 窗口里的小龙娘和 DeepSeek 娘</p>
 
-## 用一张 PNG 开始
+<p align="center">
+  <img src="assets/previews/dragon-girl/thinking.gif" width="160" alt="小龙娘歪头思考，灯泡亮起">
+  <img src="assets/previews/deepseek-whale/done.gif" width="160" alt="DeepSeek 娘跃起点赞，星星依次闪亮">
+</p>
 
-1. 复制 `pets/template/` 为 `pets/my-pet/`，把 `images/idle.png` 换成透明底 PNG，推荐四周留白的正方形图。
-2. 在新目录 `pet.js` 中把 `id` 改成 `my-pet`（唯一且与目录同名），改 `name`。`size` 用于初始大小和重置。不要复制小龙娘用于旧设置兼容的 `legacy` 标记。
-3. 在 `pets/index.js` 的数组里添加一行 `require("./my-pet/pet"),`。保存并重新加载插件，若桌面端提示，核对来源后确认启用。角色包能执行 JS，只注册可信代码。
-4. 右键切到新角色，用「预览全部动画」检查。切换前后不会改动原图。
+<p align="center">
+  <a href="GALLERY.md"><strong>查看全部 14 段状态动画</strong></a> ·
+  <a href="#安装">安装</a> ·
+  <a href="#桌宠设置">桌宠设置</a> ·
+  <a href="DEVELOPMENT.md">制作自己的桌宠</a>
+</p>
 
-`images` 路径相对角色目录，必须提供 `idle`。其余状态可选，缺图或加载失败时显示空闲图。可省略整个 `animations` 字段使用默认预设。
+小龙娘开始敲键盘，说明 OpenCode 正在调用工具。DeepSeek 娘踮起脚、身边亮起沙漏，说明轮到你回答问题或确认授权了。
 
-| 状态 | 默认预设 |
-| --- | --- |
-| idle 空闲 | breathe |
-| thinking 思考 | tilt |
-| working 调用工具 | typing |
-| waiting 等待用户 | expect |
-| replying 回复 | talk |
-| done 完成 | jump |
-| error 失败 | panic |
+桌宠跟随当前会话，在**空闲、思考、工作、等待、回复、完成、失败**七种状态间切换。每个角色都有独立动作：小龙娘会舒展翅膀，DeepSeek 娘的鲸尾和发梢会随着身体轻轻摆动。
 
-另有 `float`、`sway`、`jelly`、`sleep`、`none`。`none` 静止。预设定义见 `engine/presets.js`。
+## 安装
 
-## 独立动画脚本
+适用于 **OpenCode 桌面端**，在 Windows 上使用 OpenCode 2.6.6 验证。插件运行时直接加载 JavaScript、PNG 和着色器，无需安装预览工具。
 
-在 `pet.js` 使用 `animations: require("./animations")`，对应的 `animations.js` 可以混用三种写法：
+在 PowerShell 中运行：
 
-```js
-module.exports = {
-    idle: { preset: "float", amplitude: 8, duration: 3000 },
-    thinking: "tilt",
-    done: {
-        name: "庆祝", duration: 900, loop: false, pivot: "bottom",
-        y: [[0, 0], [350, -20, "quadOut"], [800, 0]],
-        scaleY: [[0, 1], [120, .9], [350, 1.05], [800, 1]],
-    },
-    working: {
-        name: "点头", duration: 800,
-        sample({ u }) { return { rotation: 4 * Math.sin(2 * Math.PI * u) }; },
-    },
-};
+```powershell
+git clone https://github.com/LostWaym/opencode-plugin-pet.git "$HOME/.config/opencode/plugins/floating-pet"
 ```
 
-- 关键帧按时间严格递增：`[毫秒, 值, 到达该帧的缓动]`。可用 `linear`、`sineInOut`（默认）、`quadOut`、`smooth`、`backOut`，整段可设 `easing`。
-- `x/y` 是以 160 为基准的位移，向右、向下为正；`scaleX/scaleY` 默认 1，`rotation` 为度，`opacity` 在 0～1 之间。`pivot` 可为 `center`（默认）、`bottom`、`top`。
-- `delay` 是首次延迟，`duration` 是单程时长，单位毫秒。`yoyo: true` 加一段反向播放，`loop: false` 停在末帧。预设可覆盖 `amplitude`，具体单位随预设变化。
-- `sample` 可读 `t`（当前单程时间）、`u`（0～1）、`elapsed`（延迟后的总时间）、`duration`、`strength`、`amplitude` 和 `easing`。返回上面的变换值，同名关键帧优先。引擎会应用动作幅度和进入缓动。单次动作需要持续采样时返回 `keepAlive: true`。
+也可以[下载 ZIP](https://github.com/LostWaym/opencode-plugin-pet/archive/refs/heads/main.zip)，解压后将目录改名为 `floating-pet`，放到 `~/.config/opencode/plugins/` 下。确认 `floating-pet/plugin.toml` 就在第一层。
 
-## 局部效果（可选）
+打开 OpenCode 桌面端，核对插件来源和 `shaders` 权限后启用 **Floating Pet**。这个权限用于动画变形、局部发光和高清采样。已有同名目录时，请先备份自定义角色和配置，避免直接覆盖。
 
-在 `pet.js` 中用 `effects: require("./effects")` 导出 WGSL 代码字符串。`engine/render.js` 将其插入片元函数，再交给 OpenCode 的 `Shaders.Create`。`art` 是图片归一化采样坐标；`kind` 按上表顺序为 1～7；`a/b/c` 来自采样函数或关键帧，由作者自行控制幅度。可修改 `art`、`glow` 和 `paper`。关闭局部动画或使用回退图时跳过该段。
+## 戳一下试试
 
-参考 `pets/dragon-girl/animations.js` 和 `effects.js`。替换这套图时也要重新定位遮罩，或直接去掉 `effects` 字段。通用变形、高清采样和锐化仍然可用。
+| 轻戳回弹 | 偶尔倒立 | 会话状态切换 | 更换角色 |
+| :---: | :---: | :---: | :---: |
+| ![小龙娘受挤压后回弹](assets/previews/interaction/poke.gif) | ![DeepSeek 娘倒立、抖动后恢复](assets/previews/interaction/flip.gif) | ![从思考切换到工作](assets/previews/interaction/transition.gif) | ![小龙娘与 DeepSeek 娘轮流登场](assets/previews/interaction/switch.gif) |
 
-## 制作经验：DeepSeek 娘为什么显得灵动
+- **左键单击**：戳戳桌宠，默认有 10% 的概率触发倒立。倒立时还能再戳一下。
+- **左键拖动**：移动桌宠。按住 **Ctrl** 滚动滚轮，围绕鼠标位置缩放。
+- **右键**：切换角色、预览全部动画、调整画质和大小，或隐藏桌宠。
+- **找不到桌宠？** 按 `Ctrl+Shift+P` 搜索「桌宠：显示或隐藏」或「桌宠：恢复默认位置和大小」。
 
-可以先关掉「局部动画」，只看身体动作能否传达情绪。再逐个加回尾巴、发梢和道具。**每个状态选一个最想让人注意的动作，其他部位轻一点、错开一点。**
+## 桌宠设置
 
-### 先排节奏，再调幅度
+右键桌宠 → **桌宠设置**，或从命令面板运行「桌宠：打开设置」。
 
-对照 [DeepSeek 娘的动画脚本](pets/deepseek-whale/animations.js) 和 [局部特效](pets/deepseek-whale/effects.js)：
+<p align="center">
+  <img src="assets/screenshots/settings.png" width="400" alt="OpenCode 桌宠设置面板，显示 DeepSeek 娘、画质选项和七种动作的预览按钮">
+</p>
 
-| 想表达的感觉 | 这套角色的做法 | 换角色时可以怎么试 |
-| --- | --- | --- |
-| 空闲时漂在水里 | 身体用 5.2 秒起伏一次，最多上浮 3.8 个单位、侧倾 1.4°。鲸尾在同一周期摆两次，发梢稍晚跟上 | 先固定身体，只调尾巴。让根部接近静止，越靠近末端摆幅越大，再打开身体动作看两者是否合拍 |
-| 想到了好主意 | 先慢慢歪头，约 2.15 秒时轻压身体，2.39 秒开始弹起，灯泡随之放大、提亮，亮度比身体多停留一会儿 | 让表情和道具共享同一个触发时刻，分别设置持续时间 |
-| 专注工作 | 2.6 秒里安排 8 次间隔不等的敲击，末尾留约半秒停顿。鲸尾摆幅缩到空闲时的约三分之一 | 连续动作中留一点停顿；想突出敲击时，先减弱旁边抢眼的动作 |
+可以单独关闭某个动作，也可以只保留点击互动。预览会临时播放所选动作，结束后回到实际会话状态，原来的开关保持不变。
 
-这套包的 `clip()` 约定 `a = u`（周期进度）、`b = strength`（动作幅度）、`c = accent`（本次强调动作的强弱）。例如灯泡用 `b*c` 同时控制放大和发亮。**调幅度时只放大位移、角度或亮度，保持周期进度不变**，这样调到 150% 也能平滑接回下一轮。身体变换已由引擎乘过 `strength`，脚本里无需再乘一次。
+| 选项 | 可调范围 |
+| --- | --- |
+| 动画 | 状态动画、局部动画、点击互动、切换动画，以及七个状态的独立开关 |
+| 节奏 | 幅度 25%～150%，速度 50%～200%，15 / 30 / 60 FPS |
+| 画质 | 标准、高清、超清；高清和超清可调整锐化强度 |
+| 大小 | 64～320，默认 160 |
 
-### 看清贴纸边缘，再决定怎么动
+每个角色分别保存动画和画质偏好。位置、大小和可见性由所有角色共用。
 
-在深色背景上放大每张 PNG，检查透明区、白描边和遮挡。逐张确认部位的位置：DeepSeek 娘思考时鲸尾在左侧，其他六张在右侧。照搬空闲图的坐标就会拉动错误的区域。
+## 想让自己的角色住进来？
 
-- **沙漏和发饰共用白边。** 最初尝试整圈翻转，转到侧面时原位置露出一圈残边。最后用 `pet_mask` 让旋转角度向边缘逐渐减到零，中心默认只摆约 6°，配一点暖光。遇到饰品贴着头发、手指压着道具的图，也可以先试这种做法。
-- **气泡靠近头发。** 两颗气泡各用一个小遮罩，在原位错开起伏。想让它们更显眼时，先试轻微放大和提亮，避免大幅移动牵扯发丝。
-- **留意坐标单位。** 身体位移以 160 为基准；这套特效里的 `p = art * 341.0` 使用 341 单位的正方形画布。鲸尾末端移动 5 个画布单位，在 160 大小下约为 `5 × 160 / 341 ≈ 2.35` 个显示单位。换图时按新图在正方形内的实际位置重定遮罩。
+从 [单图模板](pets/template/) 开始，一张透明 PNG 就能使用内置动作。想让尾巴摆动、灯泡发亮，可以参考[小龙娘](pets/dragon-girl/)和 [DeepSeek 娘](pets/deepseek-whale/) 的独立动画脚本。
 
-### 交付前检查
-
-1. 在常用大小（160）看动作能否读懂，再放大到 320，分别用深浅背景检查白边、重影和被误拉动的部位。
-2. 将动作幅度从 100% 调到 150%，观察跳跃最高点、尾鳍最远端、道具旋转到极限时有没有裁切或接缝。检查后恢复原设置。
-3. 循环动作至少看两轮，留意首尾有没有突然跳一下。完成和失败动作要看落地、回稳以及恢复空闲的过程。
-4. 开关「局部动画」对比，试一次连戳和角色切换。在插件目录运行 `node --test test/animation.test.cjs` 检查采样和交互逻辑。白边、遮挡和动作节奏仍需在桌面端看实际效果。
+**[阅读中文开发指南 →](DEVELOPMENT.md)**　包含角色注册、12 种预设、关键帧、局部特效、动画调试经验和 GIF 生成方法。
