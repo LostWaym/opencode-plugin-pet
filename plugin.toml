@@ -1,0 +1,7 @@
+id = "floating-pet"
+name = "Floating Pet"
+version = "1.6.0"
+capabilities = ["shaders"]
+contract = "1.22"
+description = "悬浮桌宠 · 右键打开设置和快捷菜单，左键拖动，Ctrl + 滚轮缩放。命令面板搜索桌宠可重新显示。"
+entry = "init.js"
