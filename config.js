@@ -2,6 +2,7 @@
 module.exports = {
     pet: "dragon-girl",
     resultMs: 4000,          // 完成或失败后，多久恢复空闲（毫秒）
+    workingMinMs: 1500,      // 从工具开始计时，含切图过渡；设为 0 关闭保持
     render: {
         quality: "hd",       // standard 标准、hd 高清、ultra 超清
         sharpness: 0.30,     // 高清、超清的锐化强度，0~1

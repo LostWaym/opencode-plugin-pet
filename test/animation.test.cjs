@@ -126,9 +126,67 @@ function desktop(saved = {}) {
     }
     return {
         commands, advance, jobs, saved, seen, control, visibility, menu, layer: () => layer,
-        frame: () => uniform, emit: type => events[type]({ type, data: { sessionID: "s", id: "t" }, serverId: "a" }),
+        frame: () => uniform,
+        emit: (type, data = {}) => events[type]({ type, data: { sessionID: "s", id: "t", ...data }, serverId: "a" }),
     };
 }
+
+test("生成补丁时开始工作，长调用执行完毕无需额外保持", () => {
+    const h = desktop();
+    h.advance(1000);
+    h.emit("session.tool.input.started", { name: "patch" });
+    h.advance(900);
+    assert.match(h.layer().children[0].image, /working\.png$/);
+    h.advance(2000);
+    h.emit("session.tool.called");
+    h.emit("session.tool.success");
+    h.advance(800);
+    assert.match(h.layer().children[0].image, /thinking\.png$/);
+});
+
+test("瞬间完成的工具也能播放工作动画，到期自动切换到最新状态", () => {
+    const h = desktop();
+    h.advance(1000);
+    h.emit("session.tool.called");
+    h.emit("session.tool.success");
+    h.emit("session.text.started");
+    h.advance(1400);
+    assert.match(h.layer().children[0].image, /working\.png$/);
+    assert.ok(h.seen.has(3));
+    h.advance(1000);
+    assert.match(h.layer().children[0].image, /replying\.png$/);
+});
+
+test("并行工具分别结束，其他会话不影响当前状态", () => {
+    const h = desktop();
+    h.emit("session.tool.input.started");
+    h.emit("session.tool.called", { id: "other" });
+    h.emit("session.tool.failed");
+    h.emit("session.tool.called", { sessionID: "elsewhere" });
+    h.advance(2300);
+    assert.match(h.layer().children[0].image, /working\.png$/);
+    h.emit("session.tool.success", { id: "other" });
+    h.advance(900);
+    assert.match(h.layer().children[0].image, /thinking\.png$/);
+});
+
+test("等待授权和执行结束均可打断工作保持", () => {
+    for (const [end, state] of [["succeeded", "done"], ["failed", "error"], ["interrupted", "idle"]]) {
+        const h = desktop();
+        h.advance(900);
+        h.emit("session.tool.called");
+        h.emit("permission.asked");
+        h.advance(900);
+        assert.match(h.layer().children[0].image, /waiting\.png$/);
+        h.emit("permission.replied");
+        h.emit("session.tool.success");
+        h.advance(850);
+        assert.match(h.layer().children[0].image, /working\.png$/);
+        h.emit("session.execution." + end);
+        h.advance(550);
+        assert.ok(h.layer().children[0].image.endsWith(`/${state}.png`));
+    }
+});
 
 test("预览中切换角色，单图回退、独立设置和重载恢复", async () => {
     const h = desktop({ animation: { speed: 1.25 } });

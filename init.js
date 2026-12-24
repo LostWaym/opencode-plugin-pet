@@ -19,6 +19,7 @@ module.exports = plugin.defineWindow(ctx => {
     const server = ctx.GetService("Server");
     const cache = new Map();
     const active = new Map();
+    const workingMinMs = clamp(Number(config.workingMinMs) || 0, 0, 60000);
     const key = s => JSON.stringify([s.serverId, s.id]);
     const asset = state => `pets/${pet.id}/${pet.images[state] || pet.images.idle}`;
     let bounds;
@@ -210,7 +211,7 @@ module.exports = plugin.defineWindow(ctx => {
         const run = active.get(key(s));
         if (!run) return s.busy ? "thinking" : "idle";
         if (run.waiting.size) return "waiting";
-        if (run.tools.size) return "working";
+        if (run.tools.size || run.hold != null) return "working";
         return run.phase;
     }
 
@@ -257,12 +258,26 @@ module.exports = plugin.defineWindow(ctx => {
         ]);
     }
 
+    function clearHold(run) {
+        clearTimeout(run.hold);
+        run.hold = null;
+    }
+    function holdWorking(run, id) {
+        clearHold(run);
+        if (!workingMinMs || run.waiting.size) return;
+        run.hold = setTimeout(() => {
+            run.hold = null;
+            const s = sessions.Routed();
+            if (!run.tools.size && s && key(s) === id && layout.visible) slot.Refresh();
+        }, workingMinMs);
+    }
     function onEvent({type, data, serverId}) {
         const d = type === "form.created" ? data.form : data;
         if (!d?.sessionID) return;
         const id = key({ serverId, id: d.sessionID });
         let run = active.get(id);
         if (!run || type === "session.execution.started") {
+            if (run) clearHold(run);
             run = { phase: "thinking", waiting: new Set(), tools: new Set() };
             active.set(id, run);
         }
@@ -270,13 +285,28 @@ module.exports = plugin.defineWindow(ctx => {
             case "session.execution.started": break;
             case "session.reasoning.started": run.phase = "thinking"; break;
             case "session.text.started": run.phase = "replying"; break;
-            case "session.tool.called": run.tools.add(d.id); run.phase = "thinking"; break;
+            case "session.tool.input.started":
+            case "session.tool.called":
+                // 参数生成和实际执行共用调用 ID，长调用结束后无需再等一次。
+                if (!run.tools.has(d.id)) holdWorking(run, id);
+                run.tools.add(d.id);
+                run.phase = "thinking";
+                break;
             case "session.tool.success": case "session.tool.failed": run.tools.delete(d.id); break;
-            case "permission.asked": case "form.created": run.waiting.add(d.id); break;
+            case "permission.asked": case "form.created":
+                clearHold(run);
+                run.waiting.add(d.id);
+                break;
             case "permission.replied": case "form.replied": case "form.cancelled":
-                run.waiting.delete(d.requestID ?? d.id); break;
-            case "session.execution.interrupted": active.delete(id); break;
+                if (run.waiting.delete(d.requestID ?? d.id) && !run.waiting.size && run.tools.size)
+                    holdWorking(run, id);
+                break;
+            case "session.execution.interrupted":
+                clearHold(run);
+                active.delete(id);
+                break;
             case "session.execution.succeeded": case "session.execution.failed":
+                clearHold(run);
                 run.tools.clear(); run.waiting.clear();
                 run.phase = type.endsWith("failed") ? "error" : "done";
                 setTimeout(() => {
@@ -382,12 +412,13 @@ module.exports = plugin.defineWindow(ctx => {
         wake();
     });
     ctx.Disposing.Connect(() => {
+        for (const run of active.values()) clearHold(run);
         clearTimeout(animationTimer);
         if (saveTimer) { clearTimeout(saveTimer); store.Set({ ...layout }); }
     });
     for (const type of ["session.execution.started", "session.execution.succeeded",
         "session.execution.failed", "session.execution.interrupted", "session.reasoning.started",
-        "session.text.started", "session.tool.called", "session.tool.success", "session.tool.failed",
+        "session.text.started", "session.tool.input.started", "session.tool.called", "session.tool.success", "session.tool.failed",
         "permission.asked", "permission.replied", "form.created", "form.replied", "form.cancelled"]) {
         server.OnEvent(type, { server: "*" }).Connect(onEvent);
     }
